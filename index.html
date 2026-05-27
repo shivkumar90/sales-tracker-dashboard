@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Sales Tracker — Admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --ink:#0f172a;--paper:#f1f5f9;--card:#fff;
+  --navy:#0f2557;--blue:#1d4ed8;--blue-lt:#dbeafe;
+  --green:#15803d;--green-lt:#dcfce7;
+  --amber:#b45309;--amber-lt:#fef3c7;
+  --red:#b91c1c;--red-lt:#fee2e2;
+  --muted:#64748b;--border:#e2e8f0;
+  --r:12px;--shadow:0 1px 3px rgba(0,0,0,.08),0 4px 16px rgba(0,0,0,.06);
+}
+body{font-family:'IBM Plex Sans',sans-serif;background:var(--paper);color:var(--ink);min-height:100vh;font-size:14px;line-height:1.5}
+
+/* ── LOGIN ── */
+#login{display:flex;align-items:center;justify-content:center;min-height:100vh;padding:20px;
+  background:radial-gradient(ellipse at 60% 40%,#1e3a8a 0%,#0f172a 70%)}
+.lbox{background:#fff;border-radius:20px;padding:44px 36px;width:100%;max-width:380px;box-shadow:0 32px 80px rgba(0,0,0,.4)}
+.l-logo{text-align:center;font-size:48px;margin-bottom:10px}
+.l-title{text-align:center;font-size:22px;font-weight:800;color:var(--navy);margin-bottom:2px}
+.l-sub{text-align:center;font-size:13px;color:var(--muted);margin-bottom:28px}
+
+.url-note{background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:10px 12px;font-size:12px;color:var(--muted);margin-bottom:16px;line-height:1.6}
+.url-note b{color:var(--ink)}
+.url-note code{font-family:'IBM Plex Mono',monospace;background:#e2e8f0;padding:1px 5px;border-radius:4px;font-size:11px}
+
+.fl{display:block;font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;margin-bottom:5px}
+.fi{width:100%;border:1.5px solid var(--border);border-radius:9px;padding:11px 14px;font-size:14px;font-family:'IBM Plex Sans',sans-serif;outline:none;transition:border .15s;margin-bottom:12px;background:#fafafa}
+.fi:focus{border-color:var(--blue);background:#fff}
+.fi.mono{font-family:'IBM Plex Mono',monospace;font-weight:600;letter-spacing:3px;font-size:16px;text-align:center}
+.btn-login{width:100%;background:var(--navy);color:#fff;border:none;border-radius:9px;padding:13px;font-size:15px;font-weight:700;font-family:'IBM Plex Sans',sans-serif;cursor:pointer;transition:background .15s;margin-top:4px}
+.btn-login:hover{background:#1e3a8a}
+.l-err{min-height:20px;color:var(--red);font-size:13px;text-align:center;margin-top:10px}
+
+/* ── APP SHELL ── */
+#app{display:none;flex-direction:column;min-height:100vh}
+.topbar{background:var(--navy);padding:0 24px;display:flex;align-items:center;justify-content:space-between;height:54px}
+.tl{display:flex;align-items:center;gap:12px}
+.t-icon{font-size:20px}
+.t-title{font-size:16px;font-weight:800;color:#fff;letter-spacing:-.2px}
+.t-badge{font-size:11px;background:rgba(255,255,255,.12);color:#bfdbfe;border-radius:20px;padding:3px 10px;font-family:'IBM Plex Mono',monospace}
+.tr{display:flex;gap:8px}
+.btn-t{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);color:#fff;border-radius:7px;padding:6px 13px;font-size:12px;font-weight:600;font-family:'IBM Plex Sans',sans-serif;cursor:pointer}
+.btn-t:hover{background:rgba(255,255,255,.2)}
+.btn-t.danger{background:rgba(239,68,68,.15);border-color:rgba(239,68,68,.35)}
+
+/* ── TABS ── */
+.tabs{background:#fff;border-bottom:1px solid var(--border);display:flex}
+.tab{flex:1;padding:13px 8px;text-align:center;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;border-bottom:3px solid transparent;transition:all .15s;white-space:nowrap}
+.tab:hover,.tab.on{color:var(--blue)}
+.tab.on{border-bottom-color:var(--blue)}
+
+/* ── PANELS ── */
+.panel{display:none;padding:20px}
+.panel.on{display:block}
+
+/* ── STATS ── */
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-bottom:18px}
+.stat{background:#fff;border-radius:var(--r);padding:16px;box-shadow:var(--shadow);text-align:center}
+.sn{font-size:30px;font-weight:800;color:var(--blue);font-family:'IBM Plex Mono',monospace}
+.sl{font-size:11px;color:var(--muted);margin-top:3px;font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+
+/* ── FILTERS ── */
+.filters{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:14px}
+.fg{display:flex;flex-direction:column;gap:3px}
+.fg .fl{margin-bottom:0}
+.fg select,.fg input[type=date]{border:1.5px solid var(--border);border-radius:7px;padding:7px 11px;font-size:13px;font-family:'IBM Plex Sans',sans-serif;background:#fff;outline:none;color:var(--ink)}
+.fg select:focus,.fg input:focus{border-color:var(--blue)}
+.btn-r{background:#fff;border:1.5px solid var(--blue);color:var(--blue);border-radius:7px;padding:7px 15px;font-size:13px;font-weight:700;font-family:'IBM Plex Sans',sans-serif;cursor:pointer;align-self:flex-end}
+
+/* ── MAP ── */
+#map{height:390px;border-radius:var(--r);overflow:hidden;border:1px solid var(--border);margin-bottom:18px}
+
+/* ── TABLE ── */
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;background:#fff;border-radius:var(--r);overflow:hidden;box-shadow:var(--shadow)}
+th{background:#f8fafc;padding:10px 14px;text-align:left;font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid var(--border)}
+td{padding:10px 14px;border-bottom:1px solid #f8fafc;font-size:13px}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:#fafbfc}
+.pill{display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:700;padding:3px 8px;border-radius:20px}
+.p-auto{background:var(--blue-lt);color:var(--blue)}
+.p-ci{background:var(--green-lt);color:var(--green)}
+.p-active{background:var(--green-lt);color:var(--green)}
+.p-suspended{background:var(--amber-lt);color:var(--amber)}
+.p-deactivated,.p-closed,.p-frozen{background:var(--red-lt);color:var(--red)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:middle;flex-shrink:0}
+
+/* ── CARDS ── */
+.card{background:#fff;border-radius:var(--r);padding:20px;margin-bottom:14px;box-shadow:var(--shadow)}
+.card-h{font-size:14px;font-weight:700;margin-bottom:14px}
+.frow{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.frow .fg{flex:1;min-width:120px}
+.btn-add{background:var(--blue);color:#fff;border:none;border-radius:8px;padding:9px 18px;font-size:13px;font-weight:700;font-family:'IBM Plex Sans',sans-serif;cursor:pointer;white-space:nowrap;align-self:flex-end}
+.btn-add:hover{background:#1e40af}
+
+/* ── REP GRID ── */
+.rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(265px,1fr));gap:10px}
+.rc{border:1.5px solid var(--border);border-radius:var(--r);padding:14px;background:#fafbfc}
+.rc-top{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.rc-code{font-family:'IBM Plex Mono',monospace;font-weight:600;font-size:13px;letter-spacing:1.5px;padding:7px 10px;border-radius:7px}
+.rc-inf{flex:1}
+.rc-name{font-weight:700;font-size:14px}
+.rc-hrs{font-size:11px;color:var(--muted);margin-top:1px;font-family:'IBM Plex Mono',monospace}
+.rc-edit{display:flex;gap:6px;align-items:center;font-size:12px;margin-bottom:8px;flex-wrap:wrap}
+.rc-edit input[type=time]{border:1px solid var(--border);border-radius:6px;padding:4px 8px;font-size:12px;font-family:'IBM Plex Mono',monospace;outline:none}
+.rc-edit input:focus{border-color:var(--blue)}
+.btn-sh{background:var(--blue);color:#fff;border:none;border-radius:6px;padding:4px 10px;font-size:12px;font-family:'IBM Plex Sans',sans-serif;cursor:pointer}
+.rca{display:flex;gap:6px;flex-wrap:wrap}
+.bx{border:none;border-radius:6px;padding:5px 11px;font-size:12px;font-weight:700;font-family:'IBM Plex Sans',sans-serif;cursor:pointer}
+.bx.g{background:var(--green-lt);color:var(--green)}
+.bx.a{background:var(--amber-lt);color:var(--amber)}
+.bx.r{background:var(--red-lt);color:var(--red)}
+
+/* ── MISC ── */
+.empty{text-align:center;padding:48px 20px;color:var(--muted)}
+.empty-i{font-size:40px;margin-bottom:10px}
+.loading{text-align:center;padding:32px;color:var(--muted);font-size:13px}
+@media(max-width:580px){.topbar{flex-wrap:wrap;height:auto;padding:12px}.frow,.filters{flex-direction:column}}
+</style>
+</head>
+<body>
+
+<div id="login">
+  <div class="lbox">
+    <div class="l-logo">📍</div>
+    <div class="l-title">Sales Tracker</div>
+    <div class="l-sub">Admin Dashboard</div>
+
+    <div class="url-note">
+      <b>Apps Script URL</b> — paste the <code>/exec</code> URL from your Google Apps Script deployment.
+      <br>Looks like: <code>https://script.google.com/macros/s/…/exec</code>
+    </div>
+
+    <label class="fl">Apps Script URL</label>
+    <input class="fi" id="li-url" type="url" placeholder="https://script.google.com/macros/s/…/exec"/>
+
+    <label class="fl">Admin Code</label>
+    <input class="fi mono" id="li-code" type="text" placeholder="ADMIN001" autocomplete="off"/>
+
+    <button class="btn-login" onclick="doLogin()">Open Dashboard</button>
+    <div class="l-err" id="lerr"></div>
+  </div>
+</div>
+
+<div id="app">
+  <div class="topbar">
+    <div class="tl">
+      <span class="t-icon">📍</span>
+      <span class="t-title">Sales Tracker</span>
+      <span class="t-badge" id="cl-name"></span>
+    </div>
+    <div class="tr">
+      <button class="btn-t danger" onclick="doLogout()">Sign Out</button>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab on"  onclick="sw('t-map',this)">🗺 Map &amp; Visits</div>
+    <div class="tab"     onclick="sw('t-reps',this)">👤 Reps</div>
+  </div>
+
+  <div id="t-map" class="panel on">
+    <div class="stats">
+      <div class="stat"><div class="sn" id="s-reps">–</div><div class="sl">Active Reps</div></div>
+      <div class="stat"><div class="sn" id="s-pings">–</div><div class="sl">Pings Today</div></div>
+      <div class="stat"><div class="sn" id="s-ci">–</div><div class="sl">Check-ins</div></div>
+    </div>
+    <div class="filters">
+      <div class="fg"><div class="fl">Date</div><input type="date" id="f-date" onchange="loadVisits()"/></div>
+      <div class="fg"><div class="fl">Rep</div>
+        <select id="f-rep" onchange="loadVisits()"><option value="all">All Reps</option></select>
+      </div>
+      <button class="btn-r" onclick="loadVisits()">↻ Refresh</button>
+    </div>
+    <div id="map"></div>
+    <div id="vwrap"><div class="loading">Loading visits…</div></div>
+  </div>
+
+  <div id="t-reps" class="panel">
+    <div class="card">
+      <div class="card-h">➕ Add New Rep</div>
+      <div class="frow">
+        <div class="fg"><div class="fl">Rep Code</div><input class="fi mono" id="nr-code" placeholder="REP005" style="margin-bottom:0;font-size:14px"/></div>
+        <div class="fg"><div class="fl">Full Name</div><input class="fi" id="nr-name" placeholder="Jane Smith" style="margin-bottom:0"/></div>
+        <div class="fg"><div class="fl">Login Start</div><input type="time" class="fi" id="nr-start" value="08:00" style="margin-bottom:0"/></div>
+        <div class="fg"><div class="fl">Login End</div><input type="time" class="fi" id="nr-end" value="18:00" style="margin-bottom:0"/></div>
+        <button class="btn-add" onclick="addRep()">Add Rep</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-h">👥 Current Reps</div>
+      <div class="rgrid" id="rgrid"><div class="loading">Loading…</div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── state ───────────────────────────────────────────────────────
+var URL_BASE = '', ADMIN = '', REPS = {};
+var map, MKS = [], PLY = [];
+var COLS = ['#1d4ed8','#b91c1c','#15803d','#b45309','#7c3aed','#0369a1','#be185d','#4d7c0f'];
+function col(code){ var k=Object.keys(REPS).sort(); return COLS[k.indexOf(code)%COLS.length]||'#1d4ed8'; }
+
+// ─── API helper: GET request with URL params — no CORS issues ────
+async function api(action, params) {
+  params = params || {};
+  params.action    = action;
+  params.adminCode = ADMIN;
+  var qs = Object.entries(params)
+    .map(function(kv){ return encodeURIComponent(kv[0])+'='+encodeURIComponent(kv[1]); })
+    .join('&');
+  var res = await fetch(URL_BASE + '?' + qs);
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  return res.json();
+}
+
+// ─── LOGIN ───────────────────────────────────────────────────────
+async function doLogin() {
+  var url  = document.getElementById('li-url').value.trim();
+  var code = document.getElementById('li-code').value.trim().toUpperCase();
+  var err  = document.getElementById('lerr');
+  err.textContent = '';
+
+  if (!url || !code) { err.textContent = 'Fill in both fields.'; return; }
+  if (!url.includes('script.google.com')) { err.textContent = 'URL should be a script.google.com/… link.'; return; }
+  if (!url.endsWith('/exec'))             { err.textContent = 'URL must end in /exec  (not /dev or anything else).'; return; }
+
+  URL_BASE = url;
+  ADMIN    = code;
+
+  try {
+    var d = await api('validateAdmin');
+    if (!d.ok) { err.textContent = d.error || 'Admin code not found.'; return; }
+
+    localStorage.setItem('st_url',  url);
+    localStorage.setItem('st_code', code);
+
+    document.getElementById('login').style.display = 'none';
+    document.getElementById('app').style.display   = 'flex';
+    document.getElementById('cl-name').textContent = d.name || code;
+    document.getElementById('f-date').value = today();
+
+    initMap();
+    await loadReps();
+    await loadVisits();
+  } catch(e) {
+    err.textContent = 'Could not connect. Check the URL is correct and ends in /exec.';
+  }
+}
+
+window.addEventListener('DOMContentLoaded', function() {
+  var u = localStorage.getItem('st_url'), c = localStorage.getItem('st_code');
+  if (u) document.getElementById('li-url').value  = u;
+  if (c) document.getElementById('li-code').value = c;
+  document.addEventListener('keydown', function(e){ if(e.key==='Enter' && document.getElementById('login').style.display!=='none') doLogin(); });
+});
+
+function doLogout() { localStorage.removeItem('st_code'); location.reload(); }
+
+// ─── MAP ─────────────────────────────────────────────────────────
+function initMap() {
+  if (map) return;
+  map = L.map('map').setView([0,0], 2);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution:'© OpenStreetMap' }).addTo(map);
+}
+
+function clearMap() {
+  MKS.forEach(function(m){ map.removeLayer(m); });
+  PLY.forEach(function(p){ map.removeLayer(p); });
+  MKS = []; PLY = [];
+}
+
+function plotLocs(byRep) {
+  clearMap();
+  var pts = [];
+  Object.keys(byRep).forEach(function(code) {
+    var locs = byRep[code];
+    var c    = col(code);
+    var name = (REPS[code] && REPS[code].name) || code;
+    var sorted = locs.slice().sort(function(a,b){ return new Date(a.timestamp)-new Date(b.timestamp); });
+    if (sorted.length > 1) {
+      var pl = L.polyline(sorted.map(function(l){ return [l.lat,l.lng]; }), {color:c,weight:2.5,opacity:.45,dashArray:'5,5'}).addTo(map);
+      PLY.push(pl);
+    }
+    sorted.forEach(function(l, i) {
+      var last = i === sorted.length-1, sz = last ? 20 : 12;
+      var ic = L.divIcon({className:'',
+        html:'<div style="width:'+sz+'px;height:'+sz+'px;border-radius:50%;background:'+c+';border:'+(last?3:2)+'px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.25)"></div>',
+        iconSize:[sz,sz],iconAnchor:[sz/2,sz/2]});
+      var t = new Date(l.timestamp).toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'});
+      var mk = L.marker([l.lat,l.lng],{icon:ic})
+        .bindPopup('<b style="color:'+c+'">'+name+'</b><br>🕐 '+t+'<br>'+(l.type==='checkin'?'📍 Check-in':'📡 Auto')+(l.note?' — '+l.note:''))
+        .addTo(map);
+      MKS.push(mk);
+      pts.push([l.lat,l.lng]);
+    });
+  });
+  if (pts.length) map.fitBounds(L.latLngBounds(pts), {padding:[32,32]});
+}
+
+// ─── LOAD DATA ───────────────────────────────────────────────────
+async function loadReps() {
+  var d = await api('getReps');
+  REPS = {};
+  if (d.ok && d.reps) d.reps.forEach(function(r){ REPS[r.repCode.toUpperCase()] = r; });
+
+  var sel = document.getElementById('f-rep');
+  sel.innerHTML = '<option value="all">All Reps</option>';
+  Object.keys(REPS).forEach(function(code) {
+    var o = document.createElement('option');
+    o.value = code; o.textContent = code + ' — ' + (REPS[code].name||'');
+    sel.appendChild(o);
+  });
+  document.getElementById('s-reps').textContent = Object.values(REPS).filter(function(r){ return r.status==='active'; }).length;
+}
+
+async function loadVisits() {
+  var date = document.getElementById('f-date').value || today();
+  var rep  = document.getElementById('f-rep').value;
+  document.getElementById('vwrap').innerHTML = '<div class="loading">Loading…</div>';
+
+  var d = await api('getLocations', { date:date, repCode:rep });
+  if (!d.ok) { document.getElementById('vwrap').innerHTML='<div class="empty"><div class="empty-i">⚠️</div><p>Could not load data.</p></div>'; return; }
+
+  var locs=d.locations||[], byRep={}, ci=0;
+  locs.forEach(function(l){
+    var c = l.repCode.toUpperCase();
+    if (!byRep[c]) byRep[c]=[];
+    byRep[c].push(l);
+    if (l.type==='checkin') ci++;
+  });
+  document.getElementById('s-pings').textContent = locs.length;
+  document.getElementById('s-ci').textContent    = ci;
+  plotLocs(byRep);
+  renderTable(locs);
+}
+
+function renderTable(locs) {
+  var w = document.getElementById('vwrap');
+  if (!locs.length) { w.innerHTML='<div class="empty"><div class="empty-i">📭</div><p>No data for this date / rep.</p></div>'; return; }
+  var rows = locs.slice().sort(function(a,b){ return new Date(b.timestamp)-new Date(a.timestamp); }).map(function(l) {
+    var code=l.repCode.toUpperCase(), c=col(code), name=(REPS[code]&&REPS[code].name)||code;
+    var t=new Date(l.timestamp).toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'});
+    var badge=l.type==='checkin'?'<span class="pill p-ci">📍 Check-in</span>':'<span class="pill p-auto">📡 Auto</span>';
+    return '<tr><td><span class="dot" style="background:'+c+'"></span>'+name+'</td>'
+      +'<td style="font-family:\'IBM Plex Mono\',monospace;font-size:12px">'+code+'</td>'
+      +'<td>'+t+'</td><td>'+badge+'</td>'
+      +'<td style="color:var(--muted)">'+( l.note||'—')+'</td>'
+      +'<td style="font-family:\'IBM Plex Mono\',monospace;font-size:11px;color:var(--muted)">'+(+l.lat).toFixed(5)+', '+(+l.lng).toFixed(5)+'</td></tr>';
+  }).join('');
+  w.innerHTML='<div class="tw"><table><thead><tr><th>Rep</th><th>Code</th><th>Time</th><th>Type</th><th>Note</th><th>Coordinates</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+}
+
+// ─── REPS ────────────────────────────────────────────────────────
+async function addRep() {
+  var code=document.getElementById('nr-code').value.trim().toUpperCase();
+  var name=document.getElementById('nr-name').value.trim();
+  var s=document.getElementById('nr-start').value||'08:00';
+  var e=document.getElementById('nr-end').value||'18:00';
+  if (!code||!name){ alert('Enter rep code and name.'); return; }
+  var d=await api('addRep',{repCode:code,name:name,loginStart:s,loginEnd:e});
+  if (!d.ok){ alert(d.error||'Failed.'); return; }
+  REPS[code]={repCode:code,name:name,adminCode:ADMIN,status:'active',loginStart:s,loginEnd:e};
+  document.getElementById('nr-code').value=''; document.getElementById('nr-name').value='';
+  renderReps();
+  alert('✅ Rep '+code+' ('+name+') added!\n\nShare code "'+code+'" with them.');
+}
+
+function renderReps() {
+  var g=document.getElementById('rgrid'), reps=Object.values(REPS);
+  if (!reps.length){ g.innerHTML='<p style="color:var(--muted)">No reps yet.</p>'; return; }
+  g.innerHTML=reps.map(function(r) {
+    var code=r.repCode.toUpperCase(), c=col(code);
+    var sp={active:'<span class="pill p-active">🟢 Active</span>',suspended:'<span class="pill p-suspended">🟡 Suspended</span>',deactivated:'<span class="pill p-deactivated">🔴 Deactivated</span>'}[r.status]||r.status;
+    var btns = r.status==='active'
+      ? '<button class="bx a" onclick="setRep(\''+code+'\',\'suspended\')">Suspend</button><button class="bx r" onclick="confirmDeact(\''+code+'\')">Deactivate</button>'
+      : r.status==='suspended'
+      ? '<button class="bx g" onclick="setRep(\''+code+'\',\'active\')">Reinstate</button><button class="bx r" onclick="confirmDeact(\''+code+'\')">Deactivate</button>'
+      : '<span style="font-size:12px;color:var(--muted)">Permanently deactivated</span>';
+    return '<div class="rc">'
+      +'<div class="rc-top"><div class="rc-code" style="background:'+c+'1a;color:'+c+'">'+code+'</div>'
+      +'<div class="rc-inf"><div class="rc-name">'+( r.name||'')+'</div><div class="rc-hrs">🕐 '+(r.loginStart||'–')+' – '+(r.loginEnd||'–')+'</div></div>'+sp+'</div>'
+      +'<div class="rc-edit"><span style="color:var(--muted);font-size:12px">Hours:</span>'
+      +'<input type="time" id="hs-'+code+'" value="'+(r.loginStart||'08:00')+'"/>'
+      +'<span style="color:var(--muted)">–</span>'
+      +'<input type="time" id="he-'+code+'" value="'+(r.loginEnd||'18:00')+'"/>'
+      +'<button class="btn-sh" onclick="saveHours(\''+code+'\')">Save</button></div>'
+      +'<div class="rca">'+btns+'</div></div>';
+  }).join('');
+}
+
+async function saveHours(code) {
+  var s=document.getElementById('hs-'+code)&&document.getElementById('hs-'+code).value;
+  var e=document.getElementById('he-'+code)&&document.getElementById('he-'+code).value;
+  var d=await api('updateRep',{repCode:code,loginStart:s,loginEnd:e});
+  if(d.ok){REPS[code].loginStart=s;REPS[code].loginEnd=e;renderReps();alert('✅ Hours updated for '+code);}
+  else alert(d.error||'Failed.');
+}
+
+async function setRep(code,status) {
+  var d=await api('updateRep',{repCode:code,status:status});
+  if(d.ok){REPS[code].status=status;renderReps();}else alert(d.error||'Failed.');
+}
+
+function confirmDeact(code){ if(confirm('Permanently deactivate '+code+'? Cannot be undone.')) setRep(code,'deactivated'); }
+
+// ─── UTILS ───────────────────────────────────────────────────────
+function sw(id,el) {
+  document.querySelectorAll('.panel').forEach(function(p){p.classList.remove('on');});
+  document.querySelectorAll('.tab').forEach(function(t){t.classList.remove('on');});
+  document.getElementById(id).classList.add('on'); el.classList.add('on');
+  if(id==='t-reps') renderReps();
+  if(id==='t-map'&&map) setTimeout(function(){map.invalidateSize();},80);
+}
+function today(){ return new Date().toISOString().split('T')[0]; }
+</script>
+</body>
+</html>
