@@ -29,10 +29,6 @@ body{font-family:'IBM Plex Sans',sans-serif;background:var(--paper);color:var(--
 .l-title{text-align:center;font-size:22px;font-weight:800;color:var(--navy);margin-bottom:2px}
 .l-sub{text-align:center;font-size:13px;color:var(--muted);margin-bottom:28px}
 
-.url-note{background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:10px 12px;font-size:12px;color:var(--muted);margin-bottom:16px;line-height:1.6}
-.url-note b{color:var(--ink)}
-.url-note code{font-family:'IBM Plex Mono',monospace;background:#e2e8f0;padding:1px 5px;border-radius:4px;font-size:11px}
-
 .fl{display:block;font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;margin-bottom:5px}
 .fi{width:100%;border:1.5px solid var(--border);border-radius:9px;padding:11px 14px;font-size:14px;font-family:'IBM Plex Sans',sans-serif;outline:none;transition:border .15s;margin-bottom:12px;background:#fafafa}
 .fi:focus{border-color:var(--blue);background:#fff}
@@ -136,14 +132,6 @@ tr:hover td{background:#fafbfc}
     <div class="l-title">Sales Tracker</div>
     <div class="l-sub">Admin Dashboard</div>
 
-    <div class="url-note">
-      <b>Apps Script URL</b> — paste the <code>/exec</code> URL from your Google Apps Script deployment.
-      <br>Looks like: <code>https://script.google.com/macros/s/…/exec</code>
-    </div>
-
-    <label class="fl">Apps Script URL</label>
-    <input class="fi" id="li-url" type="url" placeholder="https://script.google.com/macros/s/…/exec"/>
-
     <label class="fl">Admin Code</label>
     <input class="fi mono" id="li-code" type="text" placeholder="ADMIN001" autocomplete="off"/>
 
@@ -206,7 +194,7 @@ tr:hover td{background:#fafbfc}
 
 <script>
 // ─── state ───────────────────────────────────────────────────────
-var URL_BASE = '', ADMIN = '', REPS = {};
+var URL_BASE = 'https://script.google.com/macros/s/AKfycbxj2Zf59hTvklKzEhYIlgwp6wDHW8lGU8rZAu8GBfHO8m89HQMIUWQbuhTBL-d4CsZVtw/exec', ADMIN = '', REPS = {};
 var map, MKS = [], PLY = [];
 var COLS = ['#1d4ed8','#b91c1c','#15803d','#b45309','#7c3aed','#0369a1','#be185d','#4d7c0f'];
 function col(code){ var k=Object.keys(REPS).sort(); return COLS[k.indexOf(code)%COLS.length]||'#1d4ed8'; }
@@ -226,23 +214,18 @@ async function api(action, params) {
 
 // ─── LOGIN ───────────────────────────────────────────────────────
 async function doLogin() {
-  var url  = document.getElementById('li-url').value.trim();
   var code = document.getElementById('li-code').value.trim().toUpperCase();
   var err  = document.getElementById('lerr');
   err.textContent = '';
 
-  if (!url || !code) { err.textContent = 'Fill in both fields.'; return; }
-  if (!url.includes('script.google.com')) { err.textContent = 'URL should be a script.google.com/… link.'; return; }
-  if (!url.endsWith('/exec'))             { err.textContent = 'URL must end in /exec  (not /dev or anything else).'; return; }
+  if (!code) { err.textContent = 'Please enter an Admin Code.'; return; }
 
-  URL_BASE = url;
-  ADMIN    = code;
+  ADMIN = code;
 
   try {
     var d = await api('validateAdmin');
     if (!d.ok) { err.textContent = d.error || 'Admin code not found.'; return; }
 
-    localStorage.setItem('st_url',  url);
     localStorage.setItem('st_code', code);
 
     document.getElementById('login').style.display = 'none';
@@ -254,13 +237,12 @@ async function doLogin() {
     await loadReps();
     await loadVisits();
   } catch(e) {
-    err.textContent = 'Could not connect. Check the URL is correct and ends in /exec.';
+    err.textContent = 'Could not connect. Check your configured Apps Script URL.';
   }
 }
 
 window.addEventListener('DOMContentLoaded', function() {
-  var u = localStorage.getItem('st_url'), c = localStorage.getItem('st_code');
-  if (u) document.getElementById('li-url').value  = u;
+  var c = localStorage.getItem('st_code');
   if (c) document.getElementById('li-code').value = c;
   document.addEventListener('keydown', function(e){ if(e.key==='Enter' && document.getElementById('login').style.display!=='none') doLogin(); });
 });
